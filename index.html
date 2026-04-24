@@ -1,0 +1,1139 @@
+<!doctype html>
+<html lang="ko">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>제주 여행 정산</title>
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+	<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+	<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+		<style>
+		*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+		:root {
+			--bg: #f2f2f7;
+			--surface: #ffffff;
+			--surface-2: #f2f2f7;
+			--fill: rgba(120,120,128,0.12);
+			--separator: rgba(60,60,67,0.12);
+			--shadow: 0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.06);
+			--shadow-lg: 0 8px 40px rgba(0,0,0,0.14);
+			--text: #000;
+			--text-2: rgba(60,60,67,0.65);
+			--text-3: rgba(60,60,67,0.38);
+			--accent: #007aff;
+			--accent-bg: rgba(0,122,255,0.1);
+			--green: #34c759;
+			--red: #ff3b30;
+			--orange: #ff9500;
+			--radius: 16px;
+			--radius-sm: 12px;
+			--radius-xs: 8px;
+			--food: #ff6b35;      --food-bg: rgba(255,107,53,0.1);
+			--stay: #007aff;      --stay-bg: rgba(0,122,255,0.1);
+			--transport: #34c759; --transport-bg: rgba(52,199,89,0.1);
+			--tour: #ff9500;      --tour-bg: rgba(255,149,0,0.1);
+			--shopping: #af52de;  --shopping-bg: rgba(175,82,222,0.1);
+			--etc: rgba(60,60,67,0.5); --etc-bg: rgba(120,120,128,0.12);
+		}
+
+		@media (prefers-color-scheme: dark) {
+			:root {
+				--bg: #000;
+				--surface: #1c1c1e;
+				--surface-2: #2c2c2e;
+				--fill: rgba(118,118,128,0.24);
+				--separator: rgba(84,84,88,0.6);
+				--shadow: 0 1px 3px rgba(0,0,0,0.3), 0 4px 16px rgba(0,0,0,0.3);
+				--shadow-lg: 0 8px 40px rgba(0,0,0,0.5);
+				--text: #fff;
+				--text-2: rgba(235,235,245,0.6);
+				--text-3: rgba(235,235,245,0.3);
+				--accent: #0a84ff;
+				--accent-bg: rgba(10,132,255,0.15);
+				--green: #30d158;
+				--red: #ff453a;
+				--orange: #ff9f0a;
+				--food: #ff7a47;      --food-bg: rgba(255,122,71,0.15);
+				--stay: #0a84ff;      --stay-bg: rgba(10,132,255,0.15);
+				--transport: #30d158; --transport-bg: rgba(48,209,88,0.15);
+				--tour: #ff9f0a;      --tour-bg: rgba(255,159,10,0.15);
+				--shopping: #bf5af2;  --shopping-bg: rgba(191,90,242,0.15);
+				--etc: rgba(235,235,245,0.4); --etc-bg: rgba(118,118,128,0.24);
+			}
+		}
+
+		body {
+			font-family: "Pretendard", -apple-system, "Apple SD Gothic Neo", sans-serif;
+			background: var(--bg);
+			color: var(--text);
+			min-height: 100dvh;
+			padding-bottom: 6rem;
+			-webkit-font-smoothing: antialiased;
+		}
+
+		header { padding: 3.5rem 1.25rem 0.75rem; max-width: 480px; margin: 0 auto; }
+		.header-top { display: flex; justify-content: space-between; align-items: flex-start; }
+		header h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.8px; }
+		header .sub { font-size: 13px; color: var(--text-3); margin-top: 3px; font-weight: 500; }
+		header .sync-badge { margin-top: 6px; }
+		.header-total { text-align: right; }
+		.header-total-label { font-size: 11px; color: var(--text-3); font-weight: 500; display: block; margin-bottom: 2px; }
+		.header-total-value { font-size: 26px; font-weight: 800; letter-spacing: -0.8px; }
+
+		.tabs-wrap {
+			position: sticky; top: 0; z-index: 10;
+			max-width: 480px; margin: 0 auto; padding: 0 1.25rem;
+			background: var(--bg);
+			border-bottom: 1px solid var(--separator);
+		}
+		.tabs { display: flex; }
+		.tab {
+			flex: 1; padding: 10px 4px 12px; border: none; background: transparent;
+			cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-3);
+			font-family: inherit; transition: color 0.15s; position: relative; letter-spacing: -0.2px;
+		}
+		.tab.active { color: var(--accent); }
+		.tab.active::after {
+			content: ""; position: absolute; bottom: -1px; left: 15%; right: 15%;
+			height: 2px; background: var(--accent); border-radius: 2px;
+		}
+
+		.main { max-width: 480px; margin: 0 auto; padding: 1.25rem 1.25rem 0; }
+		.section { display: none; }
+		.section.active { display: block; }
+
+		.card {
+			background: var(--surface); border-radius: var(--radius);
+			box-shadow: var(--shadow); padding: 1.25rem; margin-bottom: 12px;
+		}
+		.card-title {
+			font-size: 11px; font-weight: 600; color: var(--text-3);
+			text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 12px;
+		}
+
+		.edit-banner {
+			background: var(--accent-bg); border-radius: var(--radius-sm);
+			padding: 11px 14px; display: flex; align-items: center;
+			justify-content: space-between; margin-bottom: 10px;
+			font-size: 13px; color: var(--accent); font-weight: 600;
+		}
+		.edit-banner button {
+			background: var(--accent); border: none; color: #fff;
+			font-size: 12px; padding: 5px 13px; border-radius: 20px;
+			cursor: pointer; font-family: inherit; font-weight: 600;
+		}
+		.hidden { display: none !important; }
+
+		.form-group { margin-bottom: 20px; }
+		.form-group label {
+			display: block; font-size: 11px; font-weight: 700; color: var(--text-3);
+			margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;
+		}
+		input[type="text"], input[type="date"] {
+			width: 100%; font-size: 16px; padding: 13px 14px;
+			border: none; border-radius: var(--radius-sm);
+			background: var(--surface); color: var(--text);
+			font-family: inherit; outline: none;
+			box-shadow: var(--shadow); transition: box-shadow 0.15s;
+			-webkit-appearance: none;
+		}
+		input:focus { box-shadow: 0 0 0 3px var(--accent-bg), var(--shadow); }
+		.input-wrap { position: relative; }
+		.input-wrap input { padding-right: 32px; }
+		.input-suffix {
+			position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+			font-size: 15px; font-weight: 500; color: var(--text-3); pointer-events: none;
+		}
+
+		.chip-group { display: flex; flex-wrap: wrap; gap: 7px; }
+		.chip {
+			display: flex; align-items: center; gap: 4px; padding: 7px 13px;
+			border-radius: 20px; border: none; background: var(--fill);
+			cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-2);
+			font-family: inherit; transition: all 0.12s; user-select: none;
+		}
+		.chip:active { transform: scale(0.93); }
+		.chip[data-cat].selected                { color: #fff; }
+		.chip[data-cat="food"].selected      { background: var(--food); }
+		.chip[data-cat="stay"].selected      { background: var(--stay); }
+		.chip[data-cat="transport"].selected { background: var(--transport); }
+		.chip[data-cat="tour"].selected      { background: var(--orange); }
+		.chip[data-cat="shopping"].selected  { background: var(--shopping); }
+		.chip[data-cat="etc"].selected       { background: rgba(60,60,67,0.5); }
+		.chip[data-member].selected          { background: var(--accent); color: #fff; }
+
+		.primary-btn {
+			width: 100%; padding: 15px; font-size: 16px; font-weight: 700;
+			border: none; border-radius: var(--radius-sm); background: var(--accent); color: #fff;
+			cursor: pointer; font-family: inherit; letter-spacing: -0.3px; margin-top: 8px;
+			transition: opacity 0.12s, transform 0.1s;
+		}
+		.primary-btn:active { opacity: 0.8; transform: scale(0.99); }
+
+		.total-strip {
+			background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
+			padding: 16px 18px; display: flex; justify-content: space-between;
+			align-items: center; margin-bottom: 12px;
+		}
+		.total-strip .label { font-size: 13px; color: var(--text-2); font-weight: 500; }
+		.total-strip .value { font-size: 22px; font-weight: 800; letter-spacing: -0.6px; }
+
+		.date-group { margin-bottom: 28px; }
+		.date-group-label {
+			font-size: 13px; font-weight: 700; color: var(--text-2);
+			margin-bottom: 8px; padding-left: 4px;
+		}
+		.date-group-card {
+			background: var(--surface); border-radius: var(--radius);
+			box-shadow: var(--shadow); overflow: hidden;
+		}
+		.entry-wrapper { position: relative; }
+		.entry-wrapper:not(:last-child) .entry { border-bottom: 1px solid var(--separator); }
+		.entry { padding: 14px 16px; display: flex; align-items: center; gap: 13px; background: var(--surface); }
+		.entry-icon {
+			width: 40px; height: 40px; border-radius: 11px;
+			display: flex; align-items: center; justify-content: center;
+			font-size: 18px; flex-shrink: 0;
+		}
+		.entry-body { flex: 1; min-width: 0; overflow: hidden; }
+		.entry-name {
+			font-size: 15px; font-weight: 600; white-space: nowrap;
+			overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.2px;
+		}
+		.entry-meta {
+			font-size: 12px; color: var(--text-3); margin-top: 2px;
+			display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+		}
+		.split-badge {
+			font-size: 11px; padding: 1px 6px; border-radius: 20px;
+			background: var(--fill); color: var(--text-3); font-weight: 600;
+		}
+		.entry-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+		.entry-top  { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+		.entry-right { text-align: right; flex-shrink: 0; }
+		.entry-amt  { font-size: 16px; font-weight: 700; letter-spacing: -0.4px; }
+		.entry-per  { font-size: 11px; color: var(--text-3); margin-top: 1px; font-weight: 500; }
+		.entry-bottom { display: flex; align-items: center; justify-content: space-between; }
+		.entry-actions { display: flex; gap: 2px; }
+		.entry-btn {
+			background: none; border: none; cursor: pointer; color: var(--text-3);
+			font-size: 12px; padding: 3px 7px; border-radius: var(--radius-xs);
+			font-family: inherit; font-weight: 600; transition: background 0.1s, color 0.1s;
+		}
+		.entry-btn:hover { background: var(--fill); color: var(--text); }
+		.entry-btn.del:hover { color: var(--red); }
+		.entry-settled-btn {
+			display: inline-flex; align-items: center; gap: 4px;
+			padding: 4px 10px; border-radius: 20px; border: none;
+			background: var(--fill); font-size: 11px; font-weight: 700;
+			color: var(--text-3); cursor: pointer; font-family: inherit; transition: all 0.15s;
+		}
+		.entry-settled-btn.on { background: rgba(52,199,89,0.15); color: var(--green); }
+		.entry-wrapper.settled .entry { opacity: 0.45; }
+		.entry-wrapper.settled .entry-amt { text-decoration: line-through; }
+
+		.confirm-overlay {
+			position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+			backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+			z-index: 100; display: flex; align-items: flex-end;
+			justify-content: center; padding-bottom: 2rem;
+			animation: fade-in 0.18s ease both;
+		}
+		@keyframes fade-in { from { opacity:0; } to { opacity:1; } }
+		.confirm-sheet {
+			background: var(--surface); border-radius: var(--radius);
+			padding: 1.5rem 1.25rem 1.25rem;
+			width: min(420px, calc(100vw - 2.5rem));
+			box-shadow: var(--shadow-lg);
+			animation: sheet-up 0.24s cubic-bezier(0.34,1.56,0.64,1) both;
+		}
+		@keyframes sheet-up {
+			from { transform: translateY(24px); opacity:0; }
+			to   { transform: translateY(0);    opacity:1; }
+		}
+		.confirm-title { font-size: 17px; font-weight: 700; margin-bottom: 6px; letter-spacing: -0.3px; }
+		.confirm-desc  { font-size: 14px; color: var(--text-2); margin-bottom: 1.5rem; line-height: 1.5; }
+		.confirm-btns  { display: flex; gap: 8px; }
+		.confirm-btns button {
+			flex: 1; padding: 13px; border: none; border-radius: var(--radius-sm);
+			font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer;
+		}
+		.confirm-btns button:active { opacity: 0.75; }
+		.confirm-cancel { background: var(--fill); color: var(--text); }
+		.confirm-ok     { background: var(--red);  color: #fff; }
+
+		.summary-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 12px; }
+		.summary-card {
+			background: var(--surface); border-radius: var(--radius);
+			padding: 16px 8px; text-align: center; box-shadow: var(--shadow);
+		}
+		.summary-name { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+		.summary-share { font-size: 19px; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 2px; }
+		.summary-label-sub { font-size: 10px; color: var(--text-3); font-weight: 500; margin-bottom: 6px; }
+		.summary-diff { font-size: 12px; font-weight: 700; line-height: 1.4; }
+		.owe     { color: var(--red); }
+		.receive { color: var(--green); }
+		.even    { color: var(--text-3); }
+
+		.settle-row {
+			display: flex; align-items: center; gap: 10px; padding: 13px 0;
+			border-bottom: 1px solid var(--separator); font-size: 14px;
+		}
+		.settle-row:last-child  { border-bottom: none; }
+		.settle-row:first-child { padding-top: 0; }
+		.settle-names { flex: 1; display: flex; align-items: center; gap: 8px; }
+		.arrow-icon   { color: var(--text-3); font-size: 14px; }
+		.settle-amt   { font-size: 17px; font-weight: 800; letter-spacing: -0.4px; }
+		.copy-btn {
+			width: 100%; padding: 12px; font-size: 14px; font-weight: 600;
+			border: none; border-radius: var(--radius-sm);
+			background: var(--fill); color: var(--accent);
+			cursor: pointer; font-family: inherit; margin-top: 12px;
+		}
+		.copy-btn:active { opacity: 0.7; }
+
+		.stat-row { margin-bottom: 16px; }
+		.stat-row:last-child { margin-bottom: 0; }
+		.stat-row-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 14px; }
+		.stat-row-label { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+		.stat-row-value { color: var(--text-2); font-weight: 700; font-size: 13px; }
+		.stat-bar-bg { height: 6px; background: var(--fill); border-radius: 3px; overflow: hidden; }
+		.stat-bar { height: 100%; border-radius: 3px; transition: width 0.7s cubic-bezier(0.4,0,0.2,1); }
+
+		#toast-container {
+			position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%);
+			z-index: 1000; display: flex; flex-direction: column;
+			align-items: center; gap: 8px; pointer-events: none;
+		}
+		.toast {
+			background: rgba(30,30,32,0.92); color: #fff;
+			padding: 11px 20px; border-radius: 24px; font-size: 14px; font-weight: 600;
+			box-shadow: var(--shadow-lg); white-space: nowrap;
+			backdrop-filter: blur(12px);
+			animation: toast-in 0.28s cubic-bezier(0.34,1.56,0.64,1) both;
+		}
+		.toast.out { animation: toast-out 0.2s ease forwards; }
+		@keyframes toast-in {
+			from { opacity:0; transform: translateY(10px) scale(0.9); }
+			to   { opacity:1; transform: translateY(0) scale(1); }
+		}
+		@keyframes toast-out {
+			from { opacity:1; transform: translateY(0) scale(1); }
+			to   { opacity:0; transform: translateY(6px) scale(0.9); }
+		}
+		@keyframes entry-in {
+			from { opacity:0; transform: translateY(-8px) scale(0.98); }
+			to   { opacity:1; transform: translateY(0) scale(1); }
+		}
+		.entry-wrapper.new-entry { animation: entry-in 0.28s cubic-bezier(0.34,1.56,0.64,1) both; }
+		.entry-wrapper.removing {
+			overflow: hidden;
+			transition: height 0.25s ease, opacity 0.25s ease, margin-bottom 0.25s ease;
+			opacity: 0; height: 0 !important; margin-bottom: 0 !important;
+		}
+		.empty { text-align: center; color: var(--text-3); font-size: 14px; font-weight: 500; padding: 2.5rem 0; }
+
+		.sync-badge {
+			display: inline-flex; align-items: center; gap: 5px;
+			font-size: 11px; font-weight: 600; color: var(--text-3);
+			margin-top: 5px;
+		}
+		.sync-dot {
+			width: 7px; height: 7px; border-radius: 50%;
+			background: var(--text-3);
+			transition: background 0.3s;
+		}
+		.sync-dot.online  { background: var(--green); }
+		.sync-dot.syncing { background: var(--orange); animation: pulse 1s infinite; }
+		.sync-dot.offline { background: var(--red); }
+		@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+		.setup-banner {
+			background: rgba(255,149,0,0.12); border-radius: var(--radius-sm);
+			padding: 12px 14px; margin-bottom: 12px; font-size: 13px;
+			color: var(--orange); font-weight: 500; line-height: 1.5;
+		}
+		.setup-banner strong { display: block; font-size: 14px; margin-bottom: 3px; }
+	</style>
+	</head>
+	<body>
+	<header>
+		<div class="header-top">
+		<div>
+			<h1>✈️ 제주 여행</h1>
+			<p class="sub">우영연 · 김진솔 · 김수빈</p>
+			<div class="sync-badge">
+				<span class="sync-dot" id="sync-dot"></span>
+				<span id="sync-label">로컬</span>
+			</div>
+		</div>
+			</div>
+		<div class="header-total">
+			<span class="header-total-label">총 지출</span>
+			<span class="header-total-value" id="header-total">0원</span>
+		</div>
+		</div>
+	</header>
+
+		<div class="tabs-wrap">
+			<div class="tabs">
+				<button class="tab active" data-tab="input">입력</button>
+				<button class="tab" data-tab="list">내역</button>
+				<button class="tab" data-tab="settle">정산</button>
+				<button class="tab" data-tab="stats">통계</button>
+			</div>
+		</div>
+
+		<div class="main">
+			<!-- 입력 -->
+			<div id="sec-input" class="section active">
+				<div id="edit-banner" class="edit-banner hidden">
+					<span>✏️ 항목 수정 중</span>
+					<button onclick="cancelEdit()">취소</button>
+				</div>
+				<div class="card">
+					<div class="form-group">
+						<label>날짜</label>
+						<input type="date" id="inp-date" />
+					</div>
+					<div class="form-group">
+						<label>카테고리</label>
+						<div class="chip-group" id="cat-chips"></div>
+					</div>
+					<div class="form-group">
+						<label>항목</label>
+						<input type="text" id="inp-name" placeholder="예: 점심 식사" />
+					</div>
+					<div class="form-group">
+						<label>금액</label>
+						<div class="input-wrap">
+							<input type="text" id="inp-amt" placeholder="0" inputmode="numeric" />
+							<span class="input-suffix">원</span>
+						</div>
+					</div>
+					<div class="form-group">
+						<label>결제자</label>
+						<div class="chip-group" id="payer-chips"></div>
+					</div>
+					<div class="form-group" style="margin-bottom: 4px">
+						<label>분담 인원</label>
+						<div class="chip-group" id="split-chips"></div>
+					</div>
+					<button class="primary-btn" id="submit-btn" onclick="submitEntry()">추가하기</button>
+				</div>
+			</div>
+
+			<!-- 내역 -->
+			<div id="sec-list" class="section">
+				<div class="total-strip">
+					<span class="label">총 지출</span>
+					<span class="value" id="total-display">0원</span>
+				</div>
+				<div id="entry-list"></div>
+			</div>
+
+			<!-- 정산 -->
+			<div id="sec-settle" class="section">
+				<p
+					id="settled-notice"
+					style="display: none; font-size: 12px; color: var(--green); font-weight: 600; margin-bottom: 10px; padding-left: 2px"></p>
+				<div class="summary-grid" id="summary-cards"></div>
+				<div class="card">
+					<div class="card-title">송금 방법</div>
+					<div id="settle-list"></div>
+				</div>
+			</div>
+
+			<!-- 통계 -->
+			<div id="sec-stats" class="section">
+				<div class="card">
+					<div class="card-title">카테고리별 지출</div>
+					<div id="cat-chart"></div>
+				</div>
+				<div class="card">
+					<div class="card-title">인원별 결제 현황</div>
+					<div id="person-chart"></div>
+				</div>
+			</div>
+		</div>
+
+		<div id="toast-container"></div>
+
+		<script>
+			// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+			// 🔥 Firebase 설정 — 아래 값을 Firebase Console에서 복사해서 넣으세요
+			// console.firebase.google.com → 프로젝트 설정 → 내 앱 → 구성
+			// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+			const FIREBASE_CONFIG = {
+				apiKey:            "AIzaSyDyCCj59WpSTbrrayIZRJJbj7UCBz5sN9s",
+				authDomain:        "jeju-cd648.firebaseapp.com",
+				databaseURL:       "https://jeju-cd648-default-rtdb.asia-southeast1.firebasedatabase.app",
+				projectId:         "jeju-cd648",
+				storageBucket:     "jeju-cd648.firebasestorage.app",
+				messagingSenderId: "740100136808",
+				appId:             "1:740100136808:web:f77cbf20a6e91bbeb4c0dd",
+			};
+			// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+			const NAMES = ['우영연', '김진솔', '김수빈'];
+			const STORAGE_KEY = 'travel_entries_v2';
+
+			// URL ?room=xxx 으로 방 구분 — 같은 room을 공유하면 실시간 동기화
+			const ROOM = new URLSearchParams(location.search).get('room') || 'jeju2026';
+			let fbRef = null;
+
+			const CATS = [
+				{ id: 'food', label: '식비', icon: '🍽️', color: 'var(--food)', bg: 'var(--food-bg)' },
+				{ id: 'stay', label: '숙소', icon: '🏨', color: 'var(--stay)', bg: 'var(--stay-bg)' },
+				{ id: 'transport', label: '교통', icon: '🚗', color: 'var(--transport)', bg: 'var(--transport-bg)' },
+				{ id: 'tour', label: '관광', icon: '🎡', color: 'var(--tour)', bg: 'var(--tour-bg)' },
+				{ id: 'shopping', label: '쇼핑', icon: '🛍️', color: 'var(--shopping)', bg: 'var(--shopping-bg)' },
+				{ id: 'etc', label: '기타', icon: '📝', color: 'var(--etc)', bg: 'var(--etc-bg)' },
+			];
+
+			let entries = [];
+			let editingId = null;
+			let selectedCat = 'food';
+			let selectedPayer = NAMES[0];
+			let selectedSplit = [...NAMES];
+			let lastTxns = [];
+			let currentTab = 'input';
+
+			// ─── Firebase ─────────────────────────
+			function syncDotSet(state) {
+				const dot = document.getElementById('sync-dot');
+				const lbl = document.getElementById('sync-label');
+				dot.className = 'sync-dot ' + state;
+				lbl.textContent = { online: '실시간 연결', syncing: '동기화 중…', offline: '오프라인' }[state] || '로컬';
+			}
+
+			function isFirebaseConfigured() {
+				return FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey !== 'YOUR_API_KEY';
+			}
+
+			function showSetupBanner() {
+				const sec = document.getElementById('sec-input');
+				if (!sec || sec.querySelector('.setup-banner')) return;
+				const banner = document.createElement('div');
+				banner.className = 'setup-banner';
+				banner.innerHTML = `
+					<strong>🔥 Firebase 설정이 필요해요</strong>
+					index.html 파일 안의 <code>FIREBASE_CONFIG</code>를 Firebase Console에서 복사한 값으로 바꿔주세요.<br>
+					설정 전까지는 이 기기에만 저장돼요.
+				`;
+				sec.prepend(banner);
+			}
+
+			function initFirebase() {
+				if (!isFirebaseConfigured()) {
+					showSetupBanner();
+					loadLocal();
+					return;
+				}
+				try {
+					firebase.initializeApp(FIREBASE_CONFIG);
+					const db = firebase.database();
+					fbRef = db.ref(`rooms/${ROOM}`);
+
+					// 연결 상태 감지
+					firebase.database().ref('.info/connected').on('value', (snap) => {
+						syncDotSet(snap.val() ? 'online' : 'offline');
+					});
+
+					// 실시간 리스너 — 누구 하나가 저장하면 모두 업데이트
+					fbRef.on('value', (snapshot) => {
+						const data = snapshot.val();
+						if (data && data.entries) {
+							entries = Object.values(data.entries).sort((a, b) => a.id - b.id);
+						} else if (!data) {
+							// 첫 접속: 로컬 데이터를 Firebase로 마이그레이션
+							loadLocal();
+							if (entries.length > 0) saveRemote();
+						}
+						updateHeaderTotal();
+						renderList();
+						if (currentTab === 'settle') renderSettle();
+						if (currentTab === 'stats') renderStats();
+					});
+
+					// Room URL 알려주기
+					if (!location.search.includes('room=')) {
+						history.replaceState(null, '', `?room=${ROOM}`);
+					}
+				} catch (e) {
+					console.warn('Firebase 초기화 실패, 로컬 저장소 사용:', e);
+					loadLocal();
+					syncDotSet('offline');
+				}
+			}
+
+			// ─── Storage ──────────────────────────
+			function loadLocal() {
+				try {
+					const raw = localStorage.getItem(STORAGE_KEY);
+					if (raw) { entries = JSON.parse(raw); return; }
+				} catch (e) {}
+				// v1 마이그레이션
+				try {
+					const v1 = localStorage.getItem('travel_entries_v1');
+					if (v1) {
+						entries = JSON.parse(v1).map((e) => ({ ...e, category: 'etc', date: today() }));
+						saveLocal(); return;
+					}
+				} catch (e) {}
+				// 샘플 데이터
+				entries = [
+					{ id: 1, name: '숙소', amt: 300000, payer: '우영연', split: '3', category: 'stay', date: today() },
+					{ id: 2, name: '비행기', amt: 450000, payer: '김진솔', split: '3', category: 'transport', date: today() },
+				];
+				saveLocal();
+			}
+
+			function saveLocal() {
+				try { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); } catch (e) {}
+			}
+
+			function saveRemote() {
+				if (!fbRef) return;
+				syncDotSet('syncing');
+				const obj = {};
+				entries.forEach(e => obj[e.id] = e);
+				fbRef.set({ entries: obj }, () => syncDotSet('online'));
+			}
+
+			function save() {
+				if (fbRef) {
+					saveLocal();
+					saveRemote();
+				} else {
+					saveLocal();
+				}
+			}
+
+			function toggleEntrySettled(id) {
+				const idx = entries.findIndex((e) => e.id === id);
+				if (idx === -1) return;
+				entries[idx].settled = !entries[idx].settled;
+				save();
+				renderList();
+				if (entries[idx].settled) toast('✅ 정산완료로 표시했어요');
+			}
+
+			function nextId() {
+				return entries.length ? Math.max(...entries.map((e) => e.id)) + 1 : 1;
+			}
+
+			// ─── Helpers ──────────────────────────
+			function today() {
+				return new Date().toISOString().slice(0, 10);
+			}
+
+			function splitMembers(split) {
+				return split === '3' ? NAMES : split.split(',');
+			}
+
+			function splitLabel(split) {
+				const m = splitMembers(split);
+				return m.length === 3 ? '3인 분담' : m.join(' + ');
+			}
+
+			function catInfo(id) {
+				return CATS.find((c) => c.id === id) || CATS[CATS.length - 1];
+			}
+
+			function fmt(n) {
+				return Math.round(n).toLocaleString() + '원';
+			}
+
+			function formatDateLabel(d) {
+				if (!d || d === '날짜 없음') return '날짜 미지정';
+				const dt = new Date(d + 'T00:00:00');
+				const days = ['일', '월', '화', '수', '목', '금', '토'];
+				return `${dt.getMonth() + 1}월 ${dt.getDate()}일 (${days[dt.getDay()]})`;
+			}
+
+			// ─── Toast ────────────────────────────
+			function toast(msg) {
+				const el = document.createElement('div');
+				el.className = 'toast';
+				el.textContent = msg;
+				document.getElementById('toast-container').appendChild(el);
+				setTimeout(() => {
+					el.classList.add('out');
+					el.addEventListener('animationend', () => el.remove(), { once: true });
+				}, 2200);
+			}
+
+			// ─── Tabs ─────────────────────────────
+			document.querySelectorAll('.tab').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const t = btn.dataset.tab;
+					document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
+					btn.classList.add('active');
+					document.querySelectorAll('.section').forEach((s) => s.classList.remove('active'));
+					document.getElementById('sec-' + t).classList.add('active');
+					if (t === 'list') renderList();
+					if (t === 'settle') renderSettle();
+					if (t === 'stats') renderStats();
+				});
+			});
+
+			function switchTab(t) {
+				currentTab = t;
+				document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
+				document.querySelectorAll('.section').forEach((s) => s.classList.remove('active'));
+				document.getElementById('sec-' + t).classList.add('active');
+			}
+
+			// ─── Chip builders ────────────────────
+			function buildCatChips() {
+				document.getElementById('cat-chips').innerHTML = CATS.map(
+					(c) =>
+						`<button class="chip${c.id === selectedCat ? ' selected' : ''}" data-cat="${c.id}"
+      onclick="selectCat('${c.id}')">${c.icon} ${c.label}</button>`,
+				).join('');
+			}
+
+			function buildPayerChips() {
+				document.getElementById('payer-chips').innerHTML = NAMES.map(
+					(n) =>
+						`<button class="chip${n === selectedPayer ? ' selected' : ''}" data-member="${n}"
+      onclick="selectPayer('${n}')">${n}</button>`,
+				).join('');
+			}
+
+			function buildSplitChips() {
+				document.getElementById('split-chips').innerHTML = NAMES.map(
+					(n) =>
+						`<button class="chip${selectedSplit.includes(n) ? ' selected' : ''}" data-member="${n}"
+      onclick="toggleSplit('${n}')">${n}</button>`,
+				).join('');
+			}
+
+			function selectCat(id) {
+				selectedCat = id;
+				buildCatChips();
+			}
+
+			function selectPayer(name) {
+				selectedPayer = name;
+				buildPayerChips();
+			}
+
+			function toggleSplit(name) {
+				if (selectedSplit.includes(name)) {
+					if (selectedSplit.length === 1) {
+						toast('최소 1명은 선택해야 해요');
+						return;
+					}
+					selectedSplit = selectedSplit.filter((n) => n !== name);
+				} else {
+					selectedSplit = [...selectedSplit, name];
+				}
+				buildSplitChips();
+			}
+
+			// ─── Amount formatting ────────────────
+			document.getElementById('inp-amt').addEventListener('input', (e) => {
+				const raw = e.target.value.replace(/[^0-9]/g, '');
+				e.target.value = raw ? parseInt(raw, 10).toLocaleString() : '';
+			});
+
+			// ─── Submit ───────────────────────────
+			function submitEntry() {
+				const name = document.getElementById('inp-name').value.trim();
+				const rawAmt = document.getElementById('inp-amt').value.replace(/[^0-9]/g, '');
+				const amt = parseFloat(rawAmt);
+				const date = document.getElementById('inp-date').value || today();
+
+				if (!name) {
+					toast('항목명을 입력해주세요');
+					return;
+				}
+				if (!amt || amt <= 0) {
+					toast('금액을 입력해주세요');
+					return;
+				}
+				if (!selectedSplit.length) {
+					toast('분담 인원을 선택해주세요');
+					return;
+				}
+
+				const splitArr = NAMES.filter((n) => selectedSplit.includes(n));
+				const splitStr = splitArr.length === 3 ? '3' : splitArr.join(',');
+
+				const wasEditing = editingId !== null;
+				let newEntryId = null;
+
+				if (wasEditing) {
+					const idx = entries.findIndex((e) => e.id === editingId);
+					if (idx !== -1) {
+						entries[idx] = { ...entries[idx], name, amt, payer: selectedPayer, split: splitStr, category: selectedCat, date };
+					}
+					editingId = null;
+					document.getElementById('edit-banner').classList.add('hidden');
+					document.getElementById('submit-btn').textContent = '추가하기';
+					toast('✅ 수정되었습니다');
+				} else {
+					newEntryId = nextId();
+					entries.push({ id: newEntryId, name, amt, payer: selectedPayer, split: splitStr, category: selectedCat, date });
+					toast('✅ 추가되었습니다');
+				}
+
+				save();
+				updateHeaderTotal();
+				resetForm();
+				switchTab('list');
+				renderList(newEntryId);
+			}
+
+			function editEntry(id) {
+				const e = entries.find((x) => x.id === id);
+				if (!e) return;
+				editingId = id;
+				selectedCat = e.category || 'etc';
+				selectedPayer = e.payer;
+				selectedSplit = splitMembers(e.split);
+
+				document.getElementById('inp-name').value = e.name;
+				document.getElementById('inp-amt').value = e.amt.toLocaleString();
+				document.getElementById('inp-date').value = e.date || today();
+				document.getElementById('submit-btn').textContent = '수정 저장';
+				document.getElementById('edit-banner').classList.remove('hidden');
+
+				buildCatChips();
+				buildPayerChips();
+				buildSplitChips();
+				switchTab('input');
+			}
+
+			function cancelEdit() {
+				editingId = null;
+				document.getElementById('edit-banner').classList.add('hidden');
+				document.getElementById('submit-btn').textContent = '추가하기';
+				resetForm();
+			}
+
+			function resetForm() {
+				document.getElementById('inp-name').value = '';
+				document.getElementById('inp-amt').value = '';
+				document.getElementById('inp-date').value = today();
+				selectedCat = 'food';
+				selectedPayer = NAMES[0];
+				selectedSplit = [...NAMES];
+				buildCatChips();
+				buildPayerChips();
+				buildSplitChips();
+			}
+
+			// ─── Delete ───────────────────────────
+			function deleteEntry(id) {
+				const wrapper = document.querySelector(`[data-entry-id="${id}"]`);
+				if (wrapper) {
+					wrapper.style.height = wrapper.offsetHeight + 'px';
+					requestAnimationFrame(() => wrapper.classList.add('removing'));
+					setTimeout(() => {
+						entries = entries.filter((e) => e.id !== id);
+						save();
+						updateHeaderTotal();
+						renderList();
+						toast('🗑️ 삭제되었습니다');
+					}, 260);
+				} else {
+					entries = entries.filter((e) => e.id !== id);
+					save();
+					updateHeaderTotal();
+					renderList();
+					toast('🗑️ 삭제되었습니다');
+				}
+			}
+
+			// ─── Render List ──────────────────────
+			function renderList(newId = null) {
+				const total = entries.reduce((s, e) => s + e.amt, 0);
+				document.getElementById('total-display').textContent = fmt(total);
+
+				const el = document.getElementById('entry-list');
+				if (!entries.length) {
+					el.innerHTML = '<p class="empty">아직 지출 내역이 없어요 ✈️</p>';
+					return;
+				}
+
+				const grouped = {};
+				[...entries]
+					.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+					.forEach((e) => {
+						const d = e.date || '날짜 없음';
+						if (!grouped[d]) grouped[d] = [];
+						grouped[d].push(e);
+					});
+
+			el.innerHTML = Object.entries(grouped)
+				.map(
+					([date, items]) =>
+						`<div class="date-group">
+      <div class="date-group-label">${formatDateLabel(date)}</div>
+      <div class="date-group-card">${items.map((e) => renderEntryHTML(e, e.id === newId)).join('')}</div>
+    </div>`,
+				)
+				.join('');
+			}
+
+			function renderEntryHTML(e, isNew) {
+				const cat = catInfo(e.category || 'etc');
+				const members = splitMembers(e.split);
+				const per = Math.round(e.amt / members.length);
+				const settled = !!e.settled;
+				return `<div class="entry-wrapper${isNew ? ' new-entry' : ''}${settled ? ' settled' : ''}" data-entry-id="${e.id}">
+    <div class="entry">
+      <div class="entry-icon" style="background:${cat.bg}">${cat.icon}</div>
+      <div class="entry-main">
+        <div class="entry-top">
+          <div class="entry-body">
+            <div class="entry-name">${e.name}</div>
+            <div class="entry-meta">
+              ${e.payer} 결제
+              <span class="split-badge">${splitLabel(e.split)}</span>
+            </div>
+          </div>
+          <div class="entry-right">
+            <div class="entry-amt">${e.amt.toLocaleString()}원</div>
+            <div class="entry-per">1인 ${per.toLocaleString()}원</div>
+          </div>
+        </div>
+        <div class="entry-bottom">
+          <button class="entry-settled-btn${settled ? ' on' : ''}" onclick="toggleEntrySettled(${e.id})">
+            ${settled ? '✓ 정산완료' : '정산 전'}
+          </button>
+          <div class="entry-actions">
+            <button class="entry-btn" onclick="editEntry(${e.id})">수정</button>
+            <button class="entry-btn del" onclick="confirmDelete(${e.id})">삭제</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+			}
+
+			// ─── Confirm Dialog ──────────────────
+			function confirmDelete(id) {
+				const e = entries.find((x) => x.id === id);
+				if (!e) return;
+
+				const overlay = document.createElement('div');
+				overlay.className = 'confirm-overlay';
+				overlay.innerHTML = `
+					<div class="confirm-sheet">
+						<div class="confirm-title">🗑️ 항목 삭제</div>
+						<div class="confirm-desc">"${e.name}" 항목을 삭제할까요?<br>삭제하면 되돌릴 수 없어요.</div>
+						<div class="confirm-btns">
+							<button class="confirm-cancel" onclick="closeConfirm()">취소</button>
+							<button class="confirm-ok"     onclick="confirmDeleteOk(${id})">삭제</button>
+						</div>
+					</div>`;
+				document.body.appendChild(overlay);
+				overlay.addEventListener('click', (ev) => {
+					if (ev.target === overlay) closeConfirm();
+				});
+			}
+
+			function closeConfirm() {
+				document.querySelector('.confirm-overlay')?.remove();
+			}
+
+			function confirmDeleteOk(id) {
+				closeConfirm();
+				deleteEntry(id);
+			}
+
+			// ─── Render Settle ────────────────────
+			function renderSettle() {
+				const unsettled = entries.filter((e) => !e.settled);
+				const paid = {},
+					owes = {};
+				NAMES.forEach((n) => {
+					paid[n] = 0;
+					owes[n] = 0;
+				});
+				unsettled.forEach((e) => {
+					paid[e.payer] += e.amt;
+					const members = splitMembers(e.split);
+					const share = e.amt / members.length;
+					members.forEach((m) => (owes[m] += share));
+				});
+				const net = {};
+				NAMES.forEach((n) => (net[n] = paid[n] - owes[n]));
+
+				const settledCount = entries.filter((e) => e.settled).length;
+				const settledNotice = document.getElementById('settled-notice');
+				if (settledNotice) {
+					settledNotice.style.display = settledCount > 0 ? 'block' : 'none';
+					settledNotice.textContent = `✓ 정산완료 ${settledCount}건 제외됨`;
+				}
+
+				document.getElementById('summary-cards').innerHTML = NAMES.map((n) => {
+					const d = net[n];
+					const cls = d > 0.5 ? 'receive' : d < -0.5 ? 'owe' : 'even';
+					const diffLabel =
+						d > 0.5
+							? `+${fmt(d)}<br><span style="font-weight:400;font-size:10px;">받을 것</span>`
+							: d < -0.5
+								? `${fmt(d)}<br><span style="font-weight:400;font-size:10px;">낼 것</span>`
+								: '정산 완료';
+					return `<div class="summary-card">
+      <div class="summary-name">${n}</div>
+      <div class="summary-share">${fmt(owes[n])}</div>
+      <div class="summary-label-sub">분담 금액</div>
+      <div class="summary-diff ${cls}">${diffLabel}</div>
+    </div>`;
+				}).join('');
+
+				// Calculate transactions
+				const dArr = NAMES.map((n) => ({ name: n, rem: net[n] }))
+					.filter((b) => b.rem < -0.5)
+					.sort((a, b) => a.rem - b.rem);
+				const cArr = NAMES.map((n) => ({ name: n, rem: net[n] }))
+					.filter((b) => b.rem > 0.5)
+					.sort((a, b) => b.rem - a.rem);
+				lastTxns = [];
+				let di = 0,
+					ci = 0;
+				while (di < dArr.length && ci < cArr.length) {
+					const amt = Math.min(-dArr[di].rem, cArr[ci].rem);
+					if (amt > 0.5) lastTxns.push({ from: dArr[di].name, to: cArr[ci].name, amt: Math.round(amt) });
+					dArr[di].rem += amt;
+					cArr[ci].rem -= amt;
+					if (Math.abs(dArr[di].rem) < 0.5) di++;
+					if (Math.abs(cArr[ci].rem) < 0.5) ci++;
+				}
+
+				const el = document.getElementById('settle-list');
+				if (!lastTxns.length) {
+					el.innerHTML =
+						entries.length === 0
+							? '<p class="empty">지출을 먼저 입력해주세요</p>'
+							: '<p class="empty" style="color:var(--green)">미정산 항목이 없어요 🎉</p>';
+					return;
+				}
+
+				el.innerHTML =
+					lastTxns
+						.map(
+							(t) =>
+								`<div class="settle-row">
+						<div class="settle-names">
+							<strong>${t.from}</strong>
+							<span class="arrow-icon">→</span>
+							<strong>${t.to}</strong>
+						</div>
+						<span class="settle-amt">${t.amt.toLocaleString()}원</span>
+					</div>`,
+						)
+						.join('') + `<button class="copy-btn" onclick="copySettle()">📋 정산 내용 복사</button>`;
+			}
+
+			function copySettle() {
+				const total = entries.reduce((s, e) => s + e.amt, 0);
+				const lines = [`✈️ 제주 여행 정산 내역\n총 지출: ${fmt(total)}\n`];
+				lastTxns.forEach((t) => lines.push(`${t.from} → ${t.to}  ${t.amt.toLocaleString()}원`));
+				const text = lines.join('\n');
+				if (navigator.clipboard) {
+					navigator.clipboard.writeText(text).then(() => toast('📋 복사되었습니다'));
+				} else {
+					const ta = document.createElement('textarea');
+					ta.value = text;
+					document.body.appendChild(ta);
+					ta.select();
+					document.execCommand('copy');
+					ta.remove();
+					toast('📋 복사되었습니다');
+				}
+			}
+
+			// ─── Render Stats ─────────────────────
+			function renderStats() {
+				const total = entries.reduce((s, e) => s + e.amt, 0);
+
+				// Category chart
+				const catTotals = {};
+				CATS.forEach((c) => (catTotals[c.id] = 0));
+				entries.forEach((e) => {
+					catTotals[e.category || 'etc'] += e.amt;
+				});
+
+				const catEl = document.getElementById('cat-chart');
+				const catRows = CATS.map((c) => ({ ...c, total: catTotals[c.id] }))
+					.filter((c) => c.total > 0)
+					.sort((a, b) => b.total - a.total);
+
+				if (!catRows.length) {
+					catEl.innerHTML = '<p class="empty">지출 내역이 없어요</p>';
+				} else {
+					const mx = catRows[0].total;
+					catEl.innerHTML = catRows
+						.map(
+							(c) =>
+								`<div class="stat-row">
+        <div class="stat-row-header">
+          <span class="stat-row-label">${c.icon} ${c.label}</span>
+          <span class="stat-row-value">${fmt(c.total)}</span>
+        </div>
+        <div class="stat-bar-bg">
+          <div class="stat-bar" style="width:${((c.total / mx) * 100).toFixed(1)}%;background:${c.color};"></div>
+        </div>
+      </div>`,
+						)
+						.join('');
+				}
+
+				// Person chart
+				const personPaid = {};
+				NAMES.forEach((n) => (personPaid[n] = 0));
+				entries.forEach((e) => {
+					personPaid[e.payer] += e.amt;
+				});
+
+				const personEl = document.getElementById('person-chart');
+				const personColors = ['var(--accent)', 'var(--food)', 'var(--transport)'];
+				const maxPaid = Math.max(...NAMES.map((n) => personPaid[n]), 1);
+
+				if (total === 0) {
+					personEl.innerHTML = '<p class="empty">지출 내역이 없어요</p>';
+				} else {
+					personEl.innerHTML = NAMES.map(
+						(n, i) =>
+							`<div class="stat-row">
+        <div class="stat-row-header">
+          <span class="stat-row-label" style="font-weight:600">${n}</span>
+          <span class="stat-row-value">${fmt(personPaid[n])}</span>
+        </div>
+        <div class="stat-bar-bg">
+          <div class="stat-bar" style="width:${((personPaid[n] / maxPaid) * 100).toFixed(1)}%;background:${personColors[i]};"></div>
+        </div>
+      </div>`,
+					).join('');
+				}
+			}
+
+			// ─── Header total ─────────────────────
+			function updateHeaderTotal() {
+				const total = entries.reduce((s, e) => s + e.amt, 0);
+				document.getElementById('header-total').textContent = fmt(total);
+			}
+
+			// ─── Init ─────────────────────────────
+			function init() {
+				document.getElementById('inp-date').value = today();
+				buildCatChips();
+				buildPayerChips();
+				buildSplitChips();
+				initFirebase();   // Firebase 연결 (설정 없으면 로컬 폴백)
+				updateHeaderTotal();
+				renderList();
+			}
+
+			init();
+		</script>
+	</body>
+</html>
